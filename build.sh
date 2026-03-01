@@ -44,9 +44,17 @@ fi
 
 ncpus="$(getconf _NPROCESSORS_ONLN || echo 1)"
 
+# ── CMake configure & build ──────────────────────────────────────────────────
+# -DONNXRUNTIME_DIRNAME: points CMake to the correct onnxruntime subdir
+# -DRTNeural_Release: compile RTNeural and DrumCNN with -O3 even in Debug builds
 config=Release
-cmake -S . -B build -DCMAKE_BUILD_TYPE="${config}" -DBUILD_UNIT_TESTS="${test_enabled}" && cmake --build build -j "${ncpus}"
+cmake -S . -B build \
+	-DCMAKE_BUILD_TYPE="${config}" \
+	-DBUILD_UNIT_TESTS="${test_enabled}" \
+	-DRTNeural_Release=ON
+cmake --build build -j "${ncpus}"
 
+# ── Unit tests ───────────────────────────────────────────────────────────────
 if [[ "$test_enabled" = "ON" ]]; then
 	./build/Tests/UnitTests_artefacts/Release/UnitTests
 fi
