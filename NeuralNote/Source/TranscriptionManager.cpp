@@ -97,34 +97,69 @@ void TranscriptionManager::parameterChanged(const String& parameterID, float new
     }
 }
 
+void TranscriptionManager::setTranscriptionMode(TranscriptionMode inMode)
+{
+    if (mTranscriptionMode == inMode)
+        return;
+
+    // Clear both models before switching so stale state is never used
+    mBasicPitch.reset();
+    mDrumPitch.reset();
+
+    mTranscriptionMode = inMode;
+}
+
 void TranscriptionManager::_runModel()
 {
-    mBasicPitch.setParameters(mProcessor->getParameterValue(ParameterHelpers::NoteSensitivityId),
-                              mProcessor->getParameterValue(ParameterHelpers::SplitSensitivityId),
-                              mProcessor->getParameterValue(ParameterHelpers::MinimumNoteDurationId));
-    mBasicPitch.transcribeToMIDI(
-        mProcessor->getSourceAudioManager()->getDownsampledSourceAudioForTranscription().getWritePointer(0),
-        mProcessor->getSourceAudioManager()->getNumSamplesDownAcquired());
+    if (mTranscriptionMode == TranscriptionMode::Drum) {
+        // ── Drum pipeline ──────────────────────────────────────────────────
+        mDrumPitch.setParameters(
+            mProcessor->getParameterValue(ParameterHelpers::NoteSensitivityId), // reuse as onset threshold
+            mProcessor->getParameterValue(ParameterHelpers::SplitSensitivityId)); // reuse as class threshold
 
-    mNoteOptions.setParameters(
-        mProcessor->getParameterValue(ParameterHelpers::EnableNoteQuantizationId) > 0.5f,
-        static_cast<NoteUtils::RootNote>(mProcessor->getParameterValue(ParameterHelpers::KeyRootNoteId)),
-        static_cast<NoteUtils::ScaleType>(mProcessor->getParameterValue(ParameterHelpers::KeyTypeId)),
-        static_cast<NoteUtils::SnapMode>(mProcessor->getParameterValue(ParameterHelpers::KeySnapModeId)),
-        static_cast<int>(mProcessor->getParameterValue(ParameterHelpers::MinMidiNoteId)),
-        static_cast<int>(mProcessor->getParameterValue(ParameterHelpers::MaxMidiNoteId)));
+        mDrumPitch.transcribeToMIDI(
+            mProcessor->getSourceAudioManager()->getDownsampledSourceAudioForTranscription().getWritePointer(0),
+            mProcessor->getSourceAudioManager()->getNumSamplesDownAcquired());
 
-    auto post_processed_notes = mNoteOptions.process(mBasicPitch.getNoteEvents());
+        // Drum notes bypass NoteOptions key-snap (drums have no pitch), but
+        // temporal quantization is still applied.
+        mTimeQuantizeOptions.setParameters(mProcessor->getParameterValue(ParameterHelpers::EnableTimeQuantizationId)
+                                               > 0.5f,
+                                           static_cast<TimeQuantizeUtils::TimeDivisions>(
+                                               mProcessor->getParameterValue(ParameterHelpers::TimeDivisionId)),
+                                           mProcessor->getParameterValue(ParameterHelpers::QuantizationForceId));
 
-    mTimeQuantizeOptions.setParameters(
-        mProcessor->getParameterValue(ParameterHelpers::EnableTimeQuantizationId) > 0.5f,
-        static_cast<TimeQuantizeUtils::TimeDivisions>(mProcessor->getParameterValue(ParameterHelpers::TimeDivisionId)),
-        mProcessor->getParameterValue(ParameterHelpers::QuantizationForceId));
+        mPostProcessedNotes = mTimeQuantizeOptions.quantize(mDrumPitch.getNoteEvents());
+    } else {
+        // ── Pitched pipeline (original BasicPitch) ─────────────────────────
+        mBasicPitch.setParameters(mProcessor->getParameterValue(ParameterHelpers::NoteSensitivityId),
+                                  mProcessor->getParameterValue(ParameterHelpers::SplitSensitivityId),
+                                  mProcessor->getParameterValue(ParameterHelpers::MinimumNoteDurationId));
+        mBasicPitch.transcribeToMIDI(
+            mProcessor->getSourceAudioManager()->getDownsampledSourceAudioForTranscription().getWritePointer(0),
+            mProcessor->getSourceAudioManager()->getNumSamplesDownAcquired());
 
-    mPostProcessedNotes = mTimeQuantizeOptions.quantize(post_processed_notes);
+        mNoteOptions.setParameters(
+            mProcessor->getParameterValue(ParameterHelpers::EnableNoteQuantizationId) > 0.5f,
+            static_cast<NoteUtils::RootNote>(mProcessor->getParameterValue(ParameterHelpers::KeyRootNoteId)),
+            static_cast<NoteUtils::ScaleType>(mProcessor->getParameterValue(ParameterHelpers::KeyTypeId)),
+            static_cast<NoteUtils::SnapMode>(mProcessor->getParameterValue(ParameterHelpers::KeySnapModeId)),
+            static_cast<int>(mProcessor->getParameterValue(ParameterHelpers::MinMidiNoteId)),
+            static_cast<int>(mProcessor->getParameterValue(ParameterHelpers::MaxMidiNoteId)));
 
-    Notes::dropOverlappingPitchBends(mPostProcessedNotes);
-    Notes::mergeOverlappingNotesWithSamePitch(mPostProcessedNotes);
+        auto post_processed_notes = mNoteOptions.process(mBasicPitch.getNoteEvents());
+
+        mTimeQuantizeOptions.setParameters(mProcessor->getParameterValue(ParameterHelpers::EnableTimeQuantizationId)
+                                               > 0.5f,
+                                           static_cast<TimeQuantizeUtils::TimeDivisions>(
+                                               mProcessor->getParameterValue(ParameterHelpers::TimeDivisionId)),
+                                           mProcessor->getParameterValue(ParameterHelpers::QuantizationForceId));
+
+        mPostProcessedNotes = mTimeQuantizeOptions.quantize(post_processed_notes);
+
+        Notes::dropOverlappingPitchBends(mPostProcessedNotes);
+        Notes::mergeOverlappingNotesWithSamePitch(mPostProcessedNotes);
+    }
 
     // For the synth
     auto single_events = SynthController::buildMidiEventsVector(mPostProcessedNotes);
@@ -138,11 +173,16 @@ void TranscriptionManager::_updateTranscription()
     jassert(mProcessor->getState() == PopulatedAudioAndMidiRegions);
 
     if (mProcessor->getState() == PopulatedAudioAndMidiRegions) {
-        mBasicPitch.setParameters(mProcessor->getParameterValue(ParameterHelpers::NoteSensitivityId),
-                                  mProcessor->getParameterValue(ParameterHelpers::SplitSensitivityId),
-                                  mProcessor->getParameterValue(ParameterHelpers::MinimumNoteDurationId));
-
-        mBasicPitch.updateMIDI();
+        if (mTranscriptionMode == TranscriptionMode::Drum) {
+            mDrumPitch.setParameters(mProcessor->getParameterValue(ParameterHelpers::NoteSensitivityId),
+                                     mProcessor->getParameterValue(ParameterHelpers::SplitSensitivityId));
+            mDrumPitch.updateMIDI();
+        } else {
+            mBasicPitch.setParameters(mProcessor->getParameterValue(ParameterHelpers::NoteSensitivityId),
+                                      mProcessor->getParameterValue(ParameterHelpers::SplitSensitivityId),
+                                      mProcessor->getParameterValue(ParameterHelpers::MinimumNoteDurationId));
+            mBasicPitch.updateMIDI();
+        }
         _updatePostProcessing();
     }
 
@@ -155,28 +195,37 @@ void TranscriptionManager::_updatePostProcessing()
     jassert(mProcessor->getState() == PopulatedAudioAndMidiRegions);
 
     if (mProcessor->getState() == PopulatedAudioAndMidiRegions) {
-        mNoteOptions.setParameters(
-            mProcessor->getParameterValue(ParameterHelpers::EnableNoteQuantizationId) > 0.5f,
-            static_cast<NoteUtils::RootNote>(mProcessor->getParameterValue(ParameterHelpers::KeyRootNoteId)),
-            static_cast<NoteUtils::ScaleType>(mProcessor->getParameterValue(ParameterHelpers::KeyTypeId)),
-            static_cast<NoteUtils::SnapMode>(mProcessor->getParameterValue(ParameterHelpers::KeySnapModeId)),
-            static_cast<int>(mProcessor->getParameterValue(ParameterHelpers::MinMidiNoteId)),
-            static_cast<int>(mProcessor->getParameterValue(ParameterHelpers::MaxMidiNoteId)));
+        if (mTranscriptionMode == TranscriptionMode::Drum) {
+            // For drums: skip key snapping, only quantize time
+            mTimeQuantizeOptions.setParameters(mProcessor->getParameterValue(ParameterHelpers::EnableTimeQuantizationId)
+                                                   > 0.5f,
+                                               static_cast<TimeQuantizeUtils::TimeDivisions>(
+                                                   mProcessor->getParameterValue(ParameterHelpers::TimeDivisionId)),
+                                               mProcessor->getParameterValue(ParameterHelpers::QuantizationForceId));
 
-        // TODO: Make this vector a member to avoid reallocating every time
-        auto post_processed_notes = mNoteOptions.process(mBasicPitch.getNoteEvents());
+            mPostProcessedNotes = mTimeQuantizeOptions.quantize(mDrumPitch.getNoteEvents());
+        } else {
+            mNoteOptions.setParameters(
+                mProcessor->getParameterValue(ParameterHelpers::EnableNoteQuantizationId) > 0.5f,
+                static_cast<NoteUtils::RootNote>(mProcessor->getParameterValue(ParameterHelpers::KeyRootNoteId)),
+                static_cast<NoteUtils::ScaleType>(mProcessor->getParameterValue(ParameterHelpers::KeyTypeId)),
+                static_cast<NoteUtils::SnapMode>(mProcessor->getParameterValue(ParameterHelpers::KeySnapModeId)),
+                static_cast<int>(mProcessor->getParameterValue(ParameterHelpers::MinMidiNoteId)),
+                static_cast<int>(mProcessor->getParameterValue(ParameterHelpers::MaxMidiNoteId)));
 
-        mTimeQuantizeOptions.setParameters(mProcessor->getParameterValue(ParameterHelpers::EnableTimeQuantizationId)
-                                               > 0.5f,
-                                           static_cast<TimeQuantizeUtils::TimeDivisions>(
-                                               mProcessor->getParameterValue(ParameterHelpers::TimeDivisionId)),
-                                           mProcessor->getParameterValue(ParameterHelpers::QuantizationForceId));
+            auto post_processed_notes = mNoteOptions.process(mBasicPitch.getNoteEvents());
 
-        // TODO: Pass mPostProcessedNotes as reference
-        mPostProcessedNotes = mTimeQuantizeOptions.quantize(post_processed_notes);
+            mTimeQuantizeOptions.setParameters(mProcessor->getParameterValue(ParameterHelpers::EnableTimeQuantizationId)
+                                                   > 0.5f,
+                                               static_cast<TimeQuantizeUtils::TimeDivisions>(
+                                                   mProcessor->getParameterValue(ParameterHelpers::TimeDivisionId)),
+                                               mProcessor->getParameterValue(ParameterHelpers::QuantizationForceId));
 
-        Notes::dropOverlappingPitchBends(mPostProcessedNotes);
-        Notes::mergeOverlappingNotesWithSamePitch(mPostProcessedNotes);
+            mPostProcessedNotes = mTimeQuantizeOptions.quantize(post_processed_notes);
+
+            Notes::dropOverlappingPitchBends(mPostProcessedNotes);
+            Notes::mergeOverlappingNotesWithSamePitch(mPostProcessedNotes);
+        }
 
         // For the synth
         auto single_events = SynthController::buildMidiEventsVector(mPostProcessedNotes);
@@ -204,6 +253,7 @@ TimeQuantizeOptions& TranscriptionManager::getTimeQuantizeOptions()
 void TranscriptionManager::clear()
 {
     mBasicPitch.reset();
+    mDrumPitch.reset();
     mShouldRunNewTranscription = false;
     mShouldUpdateTranscription = false;
     mShouldUpdatePostProcessing = false;

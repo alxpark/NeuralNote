@@ -7,12 +7,19 @@
 
 #include <JuceHeader.h>
 #include "BasicPitch.h"
+#include "DrumPitch.h"
 #include "NoteOptions.h"
 #include "TimeQuantizeOptions.h"
 
 class NeuralNoteAudioProcessor;
 class NeuralNoteMainView;
 class NeuralNoteEditor;
+
+/** Selects which AI transcription pipeline to use. */
+enum class TranscriptionMode {
+    Pitched, ///< Default: BasicPitch CNN pipeline for melodic instruments
+    Drum ///< DrumPitch CNN pipeline for percussion
+};
 
 class TranscriptionManager
     : public Timer
@@ -26,6 +33,14 @@ public:
     void prepareToPlay(double inSampleRate);
 
     void processBlock(int inNumSamples);
+
+    /**
+     * Switch between pitched-instrument and drum transcription mode.
+     * Clears all internal state and posteriorgrams before switching.
+     */
+    void setTranscriptionMode(TranscriptionMode inMode);
+
+    TranscriptionMode getTranscriptionMode() const { return mTranscriptionMode; }
 
     void setLaunchNewTranscription();
 
@@ -52,7 +67,10 @@ private:
 
     NeuralNoteAudioProcessor* mProcessor;
 
+    TranscriptionMode mTranscriptionMode = TranscriptionMode::Pitched;
+
     BasicPitch mBasicPitch;
+    DrumPitch mDrumPitch;
     NoteOptions mNoteOptions;
     TimeQuantizeOptions mTimeQuantizeOptions;
 

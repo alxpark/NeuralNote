@@ -61,8 +61,10 @@ juce_generate_juce_header(${BaseTargetName})
 # Source files
 file(GLOB_RECURSE SOURCES_PLUGIN ${CMAKE_CURRENT_LIST_DIR}/NeuralNote/*.cpp ${CMAKE_CURRENT_LIST_DIR}/Lib/*.cpp)
 list(REMOVE_ITEM SOURCES_PLUGIN ${CMAKE_CURRENT_LIST_DIR}/Lib/Model/BasicPitchCNN.cpp)
+list(REMOVE_ITEM SOURCES_PLUGIN ${CMAKE_CURRENT_LIST_DIR}/Lib/Model/DrumCNN.cpp)
 file(GLOB_RECURSE HEADERS_PLUGIN ${CMAKE_CURRENT_LIST_DIR}/NeuralNote/*.h ${CMAKE_CURRENT_LIST_DIR}/Lib/*.h)
 list(REMOVE_ITEM HEADERS_PLUGIN ${CMAKE_CURRENT_LIST_DIR}/Lib/Model/BasicPitchCNN.h)
+list(REMOVE_ITEM HEADERS_PLUGIN ${CMAKE_CURRENT_LIST_DIR}/Lib/Model/DrumCNN.h)
 
 target_sources(${BaseTargetName} PRIVATE ${SOURCES_PLUGIN} ${HEADERS_PLUGIN})
 
@@ -99,12 +101,26 @@ add_library(BasicPitchCNN STATIC ${CMAKE_CURRENT_LIST_DIR}/Lib/Model/BasicPitchC
 target_include_directories(BasicPitchCNN PRIVATE ${CMAKE_CURRENT_LIST_DIR}/ThirdParty/RTNeural)
 if ((CMAKE_BUILD_TYPE STREQUAL "Debug") AND RTNeural_Release)
     if (MSVC)
-        target_compile_options(BasicPitchCNN PUBLIC /O2) # or maybe /Ox
-    else () # clang or gcc
-        target_compile_options(BasicPitchCNN PUBLIC -O3) # or maybe -Ofast
+        target_compile_options(BasicPitchCNN PUBLIC /O2)
+    else ()
+        target_compile_options(BasicPitchCNN PUBLIC -O3)
     endif ()
 endif ()
 target_link_libraries(BasicPitchCNN PUBLIC RTNeural bin_data)
+
+# DrumCNN – drum-specific CNN inference (also compiled with RTNeural)
+add_library(DrumCNN STATIC ${CMAKE_CURRENT_LIST_DIR}/Lib/Model/DrumCNN.cpp)
+target_include_directories(DrumCNN PRIVATE
+        ${CMAKE_CURRENT_LIST_DIR}/ThirdParty/RTNeural
+        ${CMAKE_CURRENT_LIST_DIR}/Lib/Model)
+if ((CMAKE_BUILD_TYPE STREQUAL "Debug") AND RTNeural_Release)
+    if (MSVC)
+        target_compile_options(DrumCNN PUBLIC /O2)
+    else ()
+        target_compile_options(DrumCNN PUBLIC -O3)
+    endif ()
+endif ()
+target_link_libraries(DrumCNN PUBLIC RTNeural bin_data)
 
 target_include_directories(${BaseTargetName} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/ONNXRuntime/${ONNXRUNTIME_DIRNAME}/include)
 target_include_directories(${BaseTargetName} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/ThirdParty/minimp3)
@@ -145,6 +161,7 @@ target_link_libraries(${BaseTargetName}
         juce::juce_audio_utils
         juce::juce_dsp
         BasicPitchCNN
+        DrumCNN
         onnxruntime
         bin_data
         PUBLIC
