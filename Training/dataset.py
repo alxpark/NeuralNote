@@ -90,15 +90,15 @@ def midi_to_labels(midi_path: str, num_frames: int):
 class DrumDataset(Dataset):
     """
     오디오/MIDI 쌍으로부터 프레임 단위 학습 샘플을 생성합니다.
-
-    Args:
-        pairs: [(audio_path, midi_path), ...]
-        context_frames: 각 프레임 전후로 포함할 컨텍스트 프레임 수.
-                        입력 텐서 시간 축 크기 = 2 * context_frames + 1.
+    메모리 절약을 위해 곡 단위로 저장하고 __getitem__에서 프레임을 동적으로 잘라냅니다.
     """
     def __init__(self, pairs: list, context_frames: int = 7):
+        import bisect
         self.ctx     = context_frames
-        self.samples = []
+        self.recordings = []
+        self.cumulative_frames = []
+        self.total_frames = 0
+        
         print(f"DrumDataset: {len(pairs)}개 파일 처리 중...")
         for audio_path, midi_path in pairs:
             try:
@@ -106,26 +106,36 @@ class DrumDataset(Dataset):
                 onset, cls, vel = midi_to_labels(midi_path, len(mel))
                 pad = np.zeros((self.ctx, N_MELS), dtype=np.float32)
                 mel_padded = np.concatenate([pad, mel, pad], axis=0)  # [T+2*ctx, 128]
-                for t in range(len(mel)):
-                    frame = mel_padded[t : t + 2 * self.ctx + 1]      # [2*ctx+1, 128]
-                    self.samples.append((
-                        frame[np.newaxis].copy(),  # [1, 2*ctx+1, 128]
-                        onset[t].copy(),
-                        cls[t].copy(),
-                        vel[t].copy(),
-                    ))
+                
+                self.recordings.append({
+                    'mel': mel_padded,
+                    'onset': onset,
+                    'cls': cls,
+                    'vel': vel,
+                    'length': len(mel)
+                })
+                self.cumulative_frames.append(self.total_frames)
+                self.total_frames += len(mel)
             except Exception as e:
                 print(f"  ⚠️  건너뜀 {audio_path}: {e}")
-        print(f"DrumDataset: 총 {len(self.samples):,}개 샘플")
+        print(f"DrumDataset: 총 {self.total_frames:,}개 샘플")
 
     def __len__(self):
-        return len(self.samples)
+        return self.total_frames
 
     def __getitem__(self, idx):
-        frame, o, c, v = self.samples[idx]
+        import bisect
+        rec_idx = bisect.bisect_right(self.cumulative_frames, idx) - 1
+        rec = self.recordings[rec_idx]
+        
+        t = idx - self.cumulative_frames[rec_idx]
+        
+        mel_padded = rec['mel']
+        frame = mel_padded[t : t + 2 * self.ctx + 1]
+        
         return (
-            torch.from_numpy(frame),  # [1, 2*ctx+1, 128]
-            torch.from_numpy(o),      # [1]
-            torch.from_numpy(c),      # [9]
-            torch.from_numpy(v),      # [9]
+            torch.from_numpy(frame[np.newaxis].copy()),  # [1, 2*ctx+1, 128]
+            torch.from_numpy(rec['onset'][t].copy()),      # [1]
+            torch.from_numpy(rec['cls'][t].copy()),      # [9]
+            torch.from_numpy(rec['vel'][t].copy()),      # [9]
         )

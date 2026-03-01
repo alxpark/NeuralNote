@@ -1,0 +1,69 @@
+총 1090개 파일 쌍 발견
+DrumDataset: 1090개 파일 처리 중...
+DrumDataset: 총 1,684,354개 샘플
+사용 디바이스: mps
+Epoch   1/50 | onset=0.4544  class=0.0699  vel=0.0217
+Epoch   2/50 | onset=0.4516  class=0.0656  vel=0.0202
+Epoch   3/50 | onset=0.4510  class=0.0648  vel=0.0201
+Epoch   4/50 | onset=0.4504  class=0.0643  vel=0.0199
+Epoch   5/50 | onset=0.4496  class=0.0638  vel=0.0196
+         → Val Onset P=0.000 R=0.000 F1=0.000
+Epoch   6/50 | onset=0.4484  class=0.0633  vel=0.0193
+Epoch   7/50 | onset=0.4473  class=0.0631  vel=0.0192
+Epoch   8/50 | onset=0.4464  class=0.0629  vel=0.0191
+Epoch   9/50 | onset=0.4455  class=0.0627  vel=0.0190
+Epoch  10/50 | onset=0.4449  class=0.0626  vel=0.0190
+         → Val Onset P=0.000 R=0.000 F1=0.000
+Epoch  11/50 | onset=0.4443  class=0.0624  vel=0.0189
+Epoch  12/50 | onset=0.4440  class=0.0623  vel=0.0189
+Epoch  13/50 | onset=0.4438  class=0.0622  vel=0.0188
+Epoch  14/50 | onset=0.4437  class=0.0621  vel=0.0188
+Epoch  15/50 | onset=0.4435  class=0.0621  vel=0.0188
+         → Val Onset P=0.000 R=0.000 F1=0.000
+Epoch  16/50 | onset=0.4433  class=0.0620  vel=0.0188
+Epoch  17/50 | onset=0.4432  class=0.0619  vel=0.0188
+Epoch  18/50 | onset=0.4431  class=0.0619  vel=0.0187
+Epoch  19/50 | onset=0.4429  class=0.0618  vel=0.0187
+Epoch  20/50 | onset=0.4428  class=0.0617  vel=0.0187
+         → Val Onset P=0.000 R=0.000 F1=0.000
+Epoch  21/50 | onset=0.4426  class=0.0617  vel=0.0187
+Epoch  22/50 | onset=0.4425  class=0.0616  vel=0.0187
+Epoch  23/50 | onset=0.4425  class=0.0616  vel=0.0187
+Epoch  24/50 | onset=0.4424  class=0.0616  vel=0.0187
+Epoch  25/50 | onset=0.4424  class=0.0616  vel=0.0187
+         → Val Onset P=0.000 R=0.000 F1=0.000
+Epoch  26/50 | onset=0.4423  class=0.0615  vel=0.0186
+Epoch  27/50 | onset=0.4423  class=0.0615  vel=0.0186
+Epoch  28/50 | onset=0.4422  class=0.0615  vel=0.0186
+Epoch  29/50 | onset=0.4422  class=0.0614  vel=0.0186
+Epoch  30/50 | onset=0.4421  class=0.0614  vel=0.0186
+         → Val Onset P=0.667 R=0.000 F1=0.000
+         ✅ best 모델 저장 (F1=0.000)
+Epoch  31/50 | onset=0.4420  class=0.0614  vel=0.0186
+Epoch  32/50 | onset=0.4420  class=0.0614  vel=0.0186
+Epoch  33/50 | onset=0.4420  class=0.0614  vel=0.0186
+Epoch  34/50 | onset=0.4420  class=0.0613  vel=0.0186
+Epoch  35/50 | onset=0.4419  class=0.0613  vel=0.0186
+         → Val Onset P=0.000 R=0.000 F1=0.000
+Epoch  36/50 | onset=0.4419  class=0.0613  vel=0.0186
+Epoch  37/50 | onset=0.4419  class=0.0613  vel=0.0186
+Epoch  38/50 | onset=0.4419  class=0.0613  vel=0.0186
+Epoch  39/50 | onset=0.4418  class=0.0613  vel=0.0186
+Epoch  40/50 | onset=0.4418  class=0.0613  vel=0.0186
+         → Val Onset P=0.000 R=0.000 F1=0.000
+Epoch  41/50 | onset=0.4417  class=0.0612  vel=0.0185
+Epoch  42/50 | onset=0.4417  class=0.0612  vel=0.0186
+Epoch  43/50 | onset=0.4417  class=0.0612  vel=0.0185
+Epoch  44/50 | onset=0.4417  class=0.0612  vel=0.0186
+Epoch  45/50 | onset=0.4417  class=0.0612  vel=0.0186
+         → Val Onset P=0.000 R=0.000 F1=0.000
+Epoch  46/50 | onset=0.4417  class=0.0612  vel=0.0186
+Epoch  47/50 | onset=0.4417  class=0.0612  vel=0.0185
+Epoch  48/50 | onset=0.4417  class=0.0612  vel=0.0185
+Epoch  49/50 | onset=0.4417  class=0.0612  vel=0.0185
+Epoch  50/50 | onset=0.4417  class=0.0612  vel=0.0186
+         → Val Onset P=0.000 R=0.000 F1=0.000
+
+✅ 학습 완료. 최적 Onset F1: 0.000
+   best 체크포인트: checkpoints/onset_best.pt 등
+   다음 단계: python export_rtneural.py --checkpoint_dir checkpoints
