@@ -131,8 +131,28 @@ NeuralNoteMainView::NeuralNoteMainView(NeuralNoteAudioProcessor& processor)
 
     mSettingsMenu = std::make_unique<PopupMenu>();
 
-    // Midi out
+    // ── Drum Mode toggle ───────────────────────────────────────────────────
     int item_id = 0;
+    auto drum_mode_item = PopupMenu::Item("Drum Mode");
+    drum_mode_item.setID(++item_id);
+    drum_mode_item.setEnabled(true);
+    mSettingsMenuItemsShouldBeTicked.emplace_back(drum_mode_item.itemID, [this] {
+        return static_cast<bool>(mProcessor.getValueTree().getProperty(NnId::DrumModeId));
+    });
+    drum_mode_item.setTicked(mSettingsMenuItemsShouldBeTicked.back().second());
+    auto drum_mode_action = [this] {
+        bool drum_mode_on = mProcessor.getValueTree().getProperty(NnId::DrumModeId);
+        bool new_val = !drum_mode_on;
+        mProcessor.getValueTree().setProperty(NnId::DrumModeId, new_val, nullptr);
+        mProcessor.getTranscriptionManager()->setTranscriptionMode(new_val ? TranscriptionMode::Drum
+                                                                           : TranscriptionMode::Pitched);
+        _updateSettingsMenuTicks();
+    };
+    drum_mode_item = drum_mode_item.setAction(drum_mode_action);
+    mSettingsMenu->addItem(drum_mode_item);
+    mSettingsMenu->addSeparator();
+
+    // ── MIDI Out ───────────────────────────────────────────────────────────
     auto midi_out_item = PopupMenu::Item("MIDI Out");
     midi_out_item.setID(++item_id);
     midi_out_item.setEnabled(true);
@@ -376,6 +396,12 @@ void NeuralNoteMainView::valueTreePropertyChanged(ValueTree& treeWhosePropertyHa
 
     if (property == NnId::TooltipVisibleId) {
         _updateTooltipVisibility();
+    }
+
+    if (property == NnId::DrumModeId) {
+        bool drum_on = treeWhosePropertyHasChanged.getProperty(property);
+        mProcessor.getTranscriptionManager()->setTranscriptionMode(drum_on ? TranscriptionMode::Drum
+                                                                           : TranscriptionMode::Pitched);
     }
 }
 
