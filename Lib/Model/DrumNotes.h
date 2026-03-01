@@ -60,7 +60,7 @@ public:
     std::vector<Notes::Event> convert(const std::vector<std::vector<float>>& inOnsetPG,
                                       const std::vector<std::vector<float>>& inClassPG,
                                       const std::vector<std::vector<float>>& inVelocityPG,
-                                      const ConvertParams& inParams = ConvertParams {});
+                                      const ConvertParams& inParams);
 
     /** Release any cached memory. */
     void clear();
