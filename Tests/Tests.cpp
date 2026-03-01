@@ -1,10 +1,12 @@
 #include <JuceHeader.h>
 #include "Features.h"
 #include "BasicPitchCNN.h"
+#include "DrumCNN.h"
 #include <vector>
 #include "test_utils.h"
 #include "features_test.h"
 #include "cnn_test.h"
+#include "drum_cnn_test.h"
 #include "perf_test.h"
 #include "notes_test.h"
 
@@ -23,6 +25,9 @@ int main()
 
     std::cout << std::endl << "NOTES TEST" << std::endl;
     result |= !notes_test();
+
+    std::cout << std::endl << "DRUM CNN TEST" << std::endl;
+    result |= !drum_cnn_test();
 
     return result;
 }
