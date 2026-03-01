@@ -107,15 +107,22 @@ void TranscriptionManager::setTranscriptionMode(TranscriptionMode inMode)
     mDrumPitch.reset();
 
     mTranscriptionMode = inMode;
+
+    if (mProcessor->getState() == PopulatedAudioAndMidiRegions) {
+        setLaunchNewTranscription();
+    }
 }
 
 void TranscriptionManager::_runModel()
 {
     if (mTranscriptionMode == TranscriptionMode::Drum) {
         // ── Drum pipeline ──────────────────────────────────────────────────
-        mDrumPitch.setParameters(
-            mProcessor->getParameterValue(ParameterHelpers::NoteSensitivityId), // reuse as onset threshold
-            mProcessor->getParameterValue(ParameterHelpers::SplitSensitivityId)); // reuse as class threshold
+        mDrumPitch.setParameters(1.0f
+                                     - mProcessor->getParameterValue(
+                                         ParameterHelpers::NoteSensitivityId), // invert to match threshold UI semantics
+                                 1.0f
+                                     - mProcessor->getParameterValue(
+                                         ParameterHelpers::SplitSensitivityId)); // invert to match class threshold
 
         mDrumPitch.transcribeToMIDI(
             mProcessor->getSourceAudioManager()->getDownsampledSourceAudioForTranscription().getWritePointer(0),
@@ -174,8 +181,8 @@ void TranscriptionManager::_updateTranscription()
 
     if (mProcessor->getState() == PopulatedAudioAndMidiRegions) {
         if (mTranscriptionMode == TranscriptionMode::Drum) {
-            mDrumPitch.setParameters(mProcessor->getParameterValue(ParameterHelpers::NoteSensitivityId),
-                                     mProcessor->getParameterValue(ParameterHelpers::SplitSensitivityId));
+            mDrumPitch.setParameters(1.0f - mProcessor->getParameterValue(ParameterHelpers::NoteSensitivityId),
+                                     1.0f - mProcessor->getParameterValue(ParameterHelpers::SplitSensitivityId));
             mDrumPitch.updateMIDI();
         } else {
             mBasicPitch.setParameters(mProcessor->getParameterValue(ParameterHelpers::NoteSensitivityId),

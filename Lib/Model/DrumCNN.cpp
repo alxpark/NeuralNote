@@ -42,29 +42,14 @@ void DrumCNN::frameInference(const float* inData,
     std::copy(inData, inData + DRUM_NUM_MEL_BINS, mInputArray.begin());
 
     // ── Model 1: Onset ──────────────────────────────────────────────────────
-    // Raw output: 1 channel × DRUM_NUM_MEL_BINS values.
-    // Pool: mean across freq bins → single onset probability.
     mOnsetModel.forward(mInputArray.data());
-    _channelMeanPool(mOnsetModel.getOutputs(), 1, outOnset);
+    outOnset[0] = mOnsetModel.getOutputs()[0];
 
     // ── Model 2: Classifier ─────────────────────────────────────────────────
-    // Raw output: NUM_DRUM_CLASSES channels × DRUM_NUM_MEL_BINS values.
-    // Pool: per-channel mean → 9 class probabilities.
     mClassModel.forward(mInputArray.data());
-    _channelMeanPool(mClassModel.getOutputs(), NUM_DRUM_CLASSES, outClass);
+    std::copy(mClassModel.getOutputs(), mClassModel.getOutputs() + NUM_DRUM_CLASSES, outClass.begin());
 
     // ── Model 3: Velocity ───────────────────────────────────────────────────
     mVelocityModel.forward(mInputArray.data());
-    _channelMeanPool(mVelocityModel.getOutputs(), NUM_DRUM_CLASSES, outVelocity);
-}
-
-void DrumCNN::_channelMeanPool(const float* raw, int num_channels, std::vector<float>& out)
-{
-    // raw layout: [ch0_bin0, ch0_bin1, ..., ch0_bin127,
-    //              ch1_bin0, ch1_bin1, ..., ch1_bin127, ...]
-    for (int ch = 0; ch < num_channels; ++ch) {
-        const float* start = raw + ch * DRUM_NUM_MEL_BINS;
-        out[static_cast<size_t>(ch)] =
-            std::accumulate(start, start + DRUM_NUM_MEL_BINS, 0.0f) / static_cast<float>(DRUM_NUM_MEL_BINS);
-    }
+    std::copy(mVelocityModel.getOutputs(), mVelocityModel.getOutputs() + NUM_DRUM_CLASSES, outVelocity.begin());
 }

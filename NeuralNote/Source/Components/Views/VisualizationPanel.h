@@ -11,15 +11,17 @@
 #include "Keyboard.h"
 #include "MidiFileDrag.h"
 #include "PluginProcessor.h"
-#include "VisualizationPanel.h"
+#include "DrumTabComponent.h"
 #include "NumericTextEditor.h"
 
-class VisualizationPanel : public Component
+class VisualizationPanel
+    : public Component
+    , public ValueTree::Listener
 {
 public:
     explicit VisualizationPanel(NeuralNoteAudioProcessor* processor);
 
-    ~VisualizationPanel() override = default;
+    ~VisualizationPanel() override;
 
     void resized() override;
 
@@ -58,5 +60,9 @@ private:
     Rectangle<int> mPianoRollBounds;
 
     std::unique_ptr<NumericTextEditor<double>> mFileTempo;
+
+    DrumTabComponent mDrumTab;
+
+    void valueTreePropertyChanged(ValueTree& treeWhosePropertyHasChanged, const Identifier& property) override;
 };
 #endif // VisualizationPanel_h

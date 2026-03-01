@@ -3,12 +3,13 @@
 //
 
 #include "PianoRoll.h"
+#include "DrumConstants.h"
 
 PianoRoll::PianoRoll(NeuralNoteAudioProcessor* inProcessor, Keyboard& keyboard, double inBaseNumPixelsPerSecond)
     : mBaseNumPixelsPerSecond(inBaseNumPixelsPerSecond)
-      , mKeyboard(keyboard)
-      , mProcessor(inProcessor)
-      , mPlayhead(inProcessor, inBaseNumPixelsPerSecond)
+    , mKeyboard(keyboard)
+    , mProcessor(inProcessor)
+    , mPlayhead(inProcessor, inBaseNumPixelsPerSecond)
 {
     mKeyboard.addChangeListener(this);
 
@@ -48,17 +49,30 @@ void PianoRoll::paint(Graphics& g)
     g.fillRoundedRectangle(getLocalBounds().toFloat(), 4);
 
     if (mProcessor->getState() == PopulatedAudioAndMidiRegions) {
-        // Draw horizontal note lines
-        for (int i = MIN_MIDI_NOTE; i <= MAX_MIDI_NOTE; i++) {
-            if (mKeyboard.getRectangleForKey(i).intersects(local_bounds)) {
-                Colour fill_colour = _isWhiteKey(i) ? Colours::white : Colours::black;
-
-                fill_colour = fill_colour.withAlpha(0.2f);
-
+        if (_isDrumMode()) {
+            float rowHeight = static_cast<float>(getHeight()) / NUM_DRUM_CLASSES;
+            for (int i = 0; i < NUM_DRUM_CLASSES; i++) {
+                float y = static_cast<float>(getHeight()) - (i + 1) * rowHeight;
+                Colour fill_colour = (i % 2 == 0) ? Colours::white.withAlpha(0.05f) : Colours::white.withAlpha(0.1f);
                 g.setColour(fill_colour);
+                g.fillRect(0.0f, y, rect_width, rowHeight);
 
-                auto [note_y_start, note_height] = _getNoteHeightAndWidthPianoRoll(i);
-                g.fillRect(0.0f, note_y_start, rect_width, note_height);
+                g.setColour(Colours::black.withAlpha(0.2f));
+                g.drawHorizontalLine(std::round(y), 0.0f, rect_width);
+            }
+        } else {
+            // Draw horizontal note lines
+            for (int i = MIN_MIDI_NOTE; i <= MAX_MIDI_NOTE; i++) {
+                if (mKeyboard.getRectangleForKey(i).intersects(local_bounds)) {
+                    Colour fill_colour = _isWhiteKey(i) ? Colours::white : Colours::black;
+
+                    fill_colour = fill_colour.withAlpha(0.2f);
+
+                    g.setColour(fill_colour);
+
+                    auto [note_y_start, note_height] = _getNoteHeightAndWidthPianoRoll(i);
+                    g.fillRect(0.0f, note_y_start, rect_width, note_height);
+                }
             }
         }
 
@@ -131,9 +145,15 @@ void PianoRoll::valueTreePropertyChanged(ValueTree& treeWhosePropertyHasChanged,
 {
     if (property == NnId::TempoId || property == NnId::TimeSignatureNumeratorId
         || property == NnId::TimeSignatureDenominatorId || property == NnId::TimeQuantizeRefLastBarQnId
-        || property == NnId::TimeQuantizeRefPosSec || property == NnId::TimeQuantizeRefPosQnId) {
+        || property == NnId::TimeQuantizeRefPosSec || property == NnId::TimeQuantizeRefPosQnId
+        || property == NnId::DrumModeId) {
         repaint();
     }
+}
+
+bool PianoRoll::_isDrumMode() const
+{
+    return static_cast<int>(mProcessor->getValueTree().getProperty(NnId::DrumModeId, 0)) == 1;
 }
 
 float PianoRoll::_timeToPixel(float inTime) const
@@ -148,6 +168,21 @@ float PianoRoll::_pixelToTime(float inPixel) const
 
 std::pair<float, float> PianoRoll::_getNoteHeightAndWidthPianoRoll(int inNote) const
 {
+    if (_isDrumMode()) {
+        int idx = -1;
+        for (int i = 0; i < NUM_DRUM_CLASSES; ++i) {
+            if (DRUM_MIDI_MAP[i] == inNote) {
+                idx = i;
+                break;
+            }
+        }
+        if (idx < 0)
+            return {-1000.0f, 0.0f}; // Hidden
+
+        float rowHeight = static_cast<float>(getHeight()) / NUM_DRUM_CLASSES;
+        return {static_cast<float>(getHeight()) - (idx + 1) * rowHeight, rowHeight};
+    }
+
     jassert(inNote >= MIN_MIDI_NOTE && inNote <= MAX_MIDI_NOTE);
 
     if (inNote == MIN_MIDI_NOTE) {

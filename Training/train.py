@@ -154,6 +154,11 @@ def main():
                 torch.save(vel_model.state_dict(),   f"{args.out_dir}/vel_best.pt")
                 print(f"         ✅ best 모델 저장 (F1={f1:.3f})")
 
+    # 강제 저장 (마지막 체크포인트 백업)
+    torch.save(onset_model.state_dict(), f"{args.out_dir}/onset_best.pt")
+    torch.save(class_model.state_dict(), f"{args.out_dir}/class_best.pt")
+    torch.save(vel_model.state_dict(),   f"{args.out_dir}/vel_best.pt")
+
     print(f"\n✅ 학습 완료. 최적 Onset F1: {best_val_f1:.3f}")
     print(f"   best 체크포인트: {args.out_dir}/onset_best.pt 등")
     print(f"   다음 단계: python export_rtneural.py --checkpoint_dir {args.out_dir}")

@@ -49,9 +49,6 @@ public:
                         std::vector<float>& outVelocity);
 
 private:
-    // Global average pooling: (num_ch × DRUM_NUM_MEL_BINS) → num_ch scalars
-    static void _channelMeanPool(const float* raw, int num_ch, std::vector<float>& out);
-
     alignas(RTNEURAL_DEFAULT_ALIGNMENT) std::array<float, DRUM_NUM_MEL_BINS> mInputArray {};
 
     // ── Raw output sizes ─────────────────────────────────────────────────────
@@ -65,39 +62,45 @@ private:
     // ── Model 1 : Onset ──────────────────────────────────────────────────────
     // Conv2DT<T, in_ch, out_ch, num_feat, k_t, k_f, dil, stride, valid_pad>
     // L1: (1→8  ch, feat=128, k_t=3, k_f=3, dil=1, stride=1, same) → 8×128=1024, ReLU
-    // L2: (8→1  ch, feat=128, k_t=3, k_f=3, dil=1, stride=1, same) → 1×128=128,  Sigmoid
-    // pool: mean → 1 scalar onset probability
+    // L2: (8→1  ch, feat=128, k_t=3, k_f=3, dil=1, stride=1, same) → 1×128=128,  ReLU
+    // Dense: (128 → 1) → Sigmoid
     RTNeural::ModelT<float,
                      DRUM_NUM_MEL_BINS,
-                     kOnsetRawSize,
+                     1,
                      RTNeural::Conv2DT<float, 1, 8, DRUM_NUM_MEL_BINS, 3, 3, 1, 1, false>,
                      RTNeural::ReLuActivationT<float, 8 * DRUM_NUM_MEL_BINS>,
                      RTNeural::Conv2DT<float, 8, 1, DRUM_NUM_MEL_BINS, 3, 3, 1, 1, false>,
-                     RTNeural::SigmoidActivationT<float, kOnsetRawSize>>
+                     RTNeural::ReLuActivationT<float, 1 * DRUM_NUM_MEL_BINS>,
+                     RTNeural::DenseT<float, 1 * DRUM_NUM_MEL_BINS, 1>,
+                     RTNeural::SigmoidActivationT<float, 1>>
         mOnsetModel;
 
     // ── Model 2 : Drum Classifier ────────────────────────────────────────────
     // L1: (1→16 ch, feat=128, k_t=3, k_f=3, dil=1, stride=1, same) → 16×128=2048, ReLU
-    // L2: (16→9 ch, feat=128, k_t=3, k_f=3, dil=1, stride=1, same) → 9×128=1152,  Sigmoid
-    // pool: per-channel mean → 9 class probabilities
+    // L2: (16→9 ch, feat=128, k_t=3, k_f=3, dil=1, stride=1, same) → 9×128=1152,  ReLU
+    // Dense: (1152 → 9) → Sigmoid
     RTNeural::ModelT<float,
                      DRUM_NUM_MEL_BINS,
-                     kClassRawSize,
+                     NUM_DRUM_CLASSES,
                      RTNeural::Conv2DT<float, 1, 16, DRUM_NUM_MEL_BINS, 3, 3, 1, 1, false>,
                      RTNeural::ReLuActivationT<float, 16 * DRUM_NUM_MEL_BINS>,
                      RTNeural::Conv2DT<float, 16, NUM_DRUM_CLASSES, DRUM_NUM_MEL_BINS, 3, 3, 1, 1, false>,
-                     RTNeural::SigmoidActivationT<float, kClassRawSize>>
+                     RTNeural::ReLuActivationT<float, NUM_DRUM_CLASSES * DRUM_NUM_MEL_BINS>,
+                     RTNeural::DenseT<float, NUM_DRUM_CLASSES * DRUM_NUM_MEL_BINS, NUM_DRUM_CLASSES>,
+                     RTNeural::SigmoidActivationT<float, NUM_DRUM_CLASSES>>
         mClassModel;
 
     // ── Model 3 : Velocity Regressor ─────────────────────────────────────────
     // Same architecture as mClassModel; trained with velocity targets (0–1).
     RTNeural::ModelT<float,
                      DRUM_NUM_MEL_BINS,
-                     kVelocityRawSize,
+                     NUM_DRUM_CLASSES,
                      RTNeural::Conv2DT<float, 1, 16, DRUM_NUM_MEL_BINS, 3, 3, 1, 1, false>,
                      RTNeural::ReLuActivationT<float, 16 * DRUM_NUM_MEL_BINS>,
                      RTNeural::Conv2DT<float, 16, NUM_DRUM_CLASSES, DRUM_NUM_MEL_BINS, 3, 3, 1, 1, false>,
-                     RTNeural::SigmoidActivationT<float, kVelocityRawSize>>
+                     RTNeural::ReLuActivationT<float, NUM_DRUM_CLASSES * DRUM_NUM_MEL_BINS>,
+                     RTNeural::DenseT<float, NUM_DRUM_CLASSES * DRUM_NUM_MEL_BINS, NUM_DRUM_CLASSES>,
+                     RTNeural::SigmoidActivationT<float, NUM_DRUM_CLASSES>>
         mVelocityModel;
 };
 

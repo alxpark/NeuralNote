@@ -1,0 +1,4 @@
+<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+    <path d="M 15 35 Q 50 20 85 35 Q 50 50 15 35" fill="none" stroke="#FFFFFF" stroke-width="8"/>
+    <path d="M 15 35 V 75 Q 50 90 85 75 V 35" fill="none" stroke="#FFFFFF" stroke-width="8"/>
+</svg>

@@ -16,6 +16,12 @@ VisualizationPanel::VisualizationPanel(NeuralNoteAudioProcessor* processor)
     mCombinedAudioMidiRegion.setViewportPtr(&mAudioMidiViewport);
 
     addAndMakeVisible(mKeyboard);
+    addAndMakeVisible(mDrumTab);
+
+    mProcessor->addListenerToStateValueTree(this);
+    bool isDrumMode = static_cast<int>(mProcessor->getValueTree().getProperty(NnId::DrumModeId, 0)) == 1;
+    mKeyboard.setVisible(!isDrumMode);
+    mDrumTab.setVisible(isDrumMode);
 
     mAudioMidiViewport.setScrollBarsShown(false, true, false, false);
     addChildComponent(mMidiFileDrag);
@@ -70,10 +76,16 @@ VisualizationPanel::VisualizationPanel(NeuralNoteAudioProcessor* processor)
     mCombinedAudioMidiRegion.getPianoRoll()->addMouseListener(this, true);
 }
 
+VisualizationPanel::~VisualizationPanel()
+{
+    mProcessor->removeListenerFromStateValueTree(this);
+}
+
 void VisualizationPanel::resized()
 {
     mKeyboard.setBounds(
         0, mCombinedAudioMidiRegion.mPianoRollY, KEYBOARD_WIDTH, getHeight() - mCombinedAudioMidiRegion.mPianoRollY);
+    mDrumTab.setBounds(mKeyboard.getBounds());
 
     mAudioMidiViewport.setBounds(KEYBOARD_WIDTH, 0, getWidth() - KEYBOARD_WIDTH, getHeight());
 
@@ -162,4 +174,14 @@ Viewport& VisualizationPanel::getAudioMidiViewport()
 CombinedAudioMidiRegion& VisualizationPanel::getCombinedAudioMidiRegion()
 {
     return mCombinedAudioMidiRegion;
+}
+
+void VisualizationPanel::valueTreePropertyChanged(ValueTree& treeWhosePropertyHasChanged, const Identifier& property)
+{
+    if (property == NnId::DrumModeId) {
+        bool isDrumMode = static_cast<int>(treeWhosePropertyHasChanged.getProperty(property)) == 1;
+        mKeyboard.setVisible(!isDrumMode);
+        mDrumTab.setVisible(isDrumMode);
+        repaintPianoRoll();
+    }
 }

@@ -49,13 +49,38 @@ def conv2d_to_rtneural(conv: torch.nn.Conv2d, activation: str) -> dict:
     }
 
 
+def dense_to_rtneural(linear: torch.nn.Linear, activation: str) -> dict:
+    """
+    PyTorch Linear 레이어 → RTNeural JSON 레이어 딕셔너리.
+    
+    RTNeural Dense 차원 순서: [in_size, out_size]
+    PyTorch Linear 차원 순서: [out_size, in_size]
+    """
+    with torch.no_grad():
+        w = linear.weight.cpu().numpy()  # [out_size, in_size]
+        w = np.transpose(w, (1, 0))      # [in_size, out_size]
+        b = linear.bias.cpu().numpy()
+
+    return {
+        "type": "dense",
+        "activation": activation,
+        "shape": [
+            int(linear.in_features),
+            int(linear.out_features)
+        ],
+        "weights": w.tolist(),
+        "bias":    b.tolist(),
+    }
+
+
 def export_onset(checkpoint: str, out_file: str):
     model = DrumOnsetCNN()
     model.load_state_dict(torch.load(checkpoint, map_location="cpu"))
     model.eval()
     doc = {"layers": [
         conv2d_to_rtneural(model.conv1, "relu"),
-        conv2d_to_rtneural(model.conv2, "sigmoid"),
+        conv2d_to_rtneural(model.conv2, "relu"),
+        dense_to_rtneural(model.dense, "sigmoid"),
     ]}
     with open(out_file, "w") as f:
         json.dump(doc, f)
@@ -69,7 +94,8 @@ def export_class_or_vel(checkpoint: str, out_file: str):
     model.eval()
     doc = {"layers": [
         conv2d_to_rtneural(model.conv1, "relu"),
-        conv2d_to_rtneural(model.conv2, "sigmoid"),
+        conv2d_to_rtneural(model.conv2, "relu"),
+        dense_to_rtneural(model.dense, "sigmoid"),
     ]}
     with open(out_file, "w") as f:
         json.dump(doc, f)

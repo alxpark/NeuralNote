@@ -36,6 +36,8 @@ public:
 private:
     void valueTreePropertyChanged(ValueTree& treeWhosePropertyHasChanged, const Identifier& property) override;
 
+    bool _isDrumMode() const;
+
     float _timeToPixel(float inTime) const;
 
     float _pixelToTime(float inPixel) const;
