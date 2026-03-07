@@ -4,6 +4,7 @@
 
 #include "Player.h"
 #include "PluginProcessor.h"
+#include "TranscriptionManager.h"
 
 Player::Player(NeuralNoteAudioProcessor* inProcessor)
     : mProcessor(inProcessor)
@@ -16,6 +17,8 @@ Player::Player(NeuralNoteAudioProcessor* inProcessor)
     for (int i = 0; i < NUM_VOICES_SYNTH; i++) {
         mSynth->addVoice(new SynthVoice());
     }
+
+    mDrumSampler = std::make_unique<DrumSampler>();
 
     mSynthController = std::make_unique<SynthController>(inProcessor, mSynth.get());
 
@@ -32,6 +35,7 @@ Player::~Player()
 void Player::prepareToPlay(double inSampleRate, int inSamplesPerBlock)
 {
     mSynth->setCurrentPlaybackSampleRate(inSampleRate);
+    mDrumSampler->setCurrentPlaybackSampleRate(inSampleRate);
     mSynthController->setSampleRate(inSampleRate);
     mSampleRate = inSampleRate;
     mInternalBuffer.setSize(2, inSamplesPerBlock);
@@ -82,7 +86,12 @@ void Player::processBlock(AudioBuffer<float>& inAudioBuffer, MidiBuffer& outMidi
             mWasOutputtingMidi = false;
         }
 
-        mSynth->renderNextBlock(mInternalBuffer, midi_buffer, 0, inAudioBuffer.getNumSamples());
+        if (mProcessor->getTranscriptionManager()->getTranscriptionMode() == TranscriptionMode::Drum) {
+            mDrumSampler->renderNextBlock(mInternalBuffer, midi_buffer, 0, inAudioBuffer.getNumSamples());
+        } else {
+            mSynth->renderNextBlock(mInternalBuffer, midi_buffer, 0, inAudioBuffer.getNumSamples());
+        }
+
         mWasPlaying = true;
 
     } else {
@@ -93,6 +102,7 @@ void Player::processBlock(AudioBuffer<float>& inAudioBuffer, MidiBuffer& outMidi
         mWasPlaying = false;
 
         mSynth->renderNextBlock(mInternalBuffer, {}, 0, inAudioBuffer.getNumSamples());
+        mDrumSampler->renderNextBlock(mInternalBuffer, {}, 0, inAudioBuffer.getNumSamples());
     }
 
     mInternalBuffer.applyGainRamp(0, 0, inAudioBuffer.getNumSamples(), old_synth_gain, mGainSynth);
@@ -142,6 +152,7 @@ void Player::setPlayingState(bool inIsPlaying)
 
     if (!inIsPlaying) {
         mSynth->turnOffAllVoices(true);
+        mDrumSampler->turnOffAllVoices(true);
     }
 }
 

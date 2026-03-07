@@ -169,7 +169,8 @@ void TranscriptionManager::_runModel()
     }
 
     // For the synth
-    auto single_events = SynthController::buildMidiEventsVector(mPostProcessedNotes);
+    auto single_events =
+        SynthController::buildMidiEventsVector(mPostProcessedNotes, mTranscriptionMode == TranscriptionMode::Drum);
     mProcessor->getPlayer()->getSynthController()->setNewMidiEventsVectorToUse(single_events);
 
     mProcessor->setStateToPopulatedAudioAndMidiRegions();
@@ -235,7 +236,8 @@ void TranscriptionManager::_updatePostProcessing()
         }
 
         // For the synth
-        auto single_events = SynthController::buildMidiEventsVector(mPostProcessedNotes);
+        auto single_events =
+            SynthController::buildMidiEventsVector(mPostProcessedNotes, mTranscriptionMode == TranscriptionMode::Drum);
         mProcessor->getPlayer()->getSynthController()->setNewMidiEventsVectorToUse(single_events);
     }
 

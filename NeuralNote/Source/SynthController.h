@@ -19,7 +19,8 @@ public:
 
     void setSampleRate(double inSampleRate);
 
-    static std::vector<MidiMessage> buildMidiEventsVector(const std::vector<Notes::Event>& inNoteEvents);
+    static std::vector<MidiMessage> buildMidiEventsVector(const std::vector<Notes::Event>& inNoteEvents,
+                                                          bool inIsDrumMode);
 
     void setNewMidiEventsVectorToUse(std::vector<MidiMessage>& inEvents);
 

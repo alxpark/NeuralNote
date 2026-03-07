@@ -13,7 +13,8 @@ SynthController::SynthController(NeuralNoteAudioProcessor* inProcessor, MPESynth
     mMidiBuffer.ensureSize(3 * 200);
 }
 
-std::vector<MidiMessage> SynthController::buildMidiEventsVector(const std::vector<Notes::Event>& inNoteEvents)
+std::vector<MidiMessage> SynthController::buildMidiEventsVector(const std::vector<Notes::Event>& inNoteEvents,
+                                                                bool inIsDrumMode)
 {
     // TODO: Deal with pitch bends
     bool INCLUDE_PITCH_BENDS = false;
@@ -23,7 +24,7 @@ std::vector<MidiMessage> SynthController::buildMidiEventsVector(const std::vecto
     for (const auto& note_event: inNoteEvents) {
         num_midi_messages += 2;
 
-        if (INCLUDE_PITCH_BENDS) {
+        if (INCLUDE_PITCH_BENDS && !inIsDrumMode) {
             if (!note_event.bends.empty())
                 num_midi_messages += note_event.bends.size();
         }
@@ -32,25 +33,26 @@ std::vector<MidiMessage> SynthController::buildMidiEventsVector(const std::vecto
     std::vector<MidiMessage> out(num_midi_messages);
 
     size_t i = 0;
+    int channel = inIsDrumMode ? 10 : 1;
 
     for (const auto& note_event: inNoteEvents) {
-        bool include_bends = INCLUDE_PITCH_BENDS && !note_event.bends.empty();
+        bool include_bends = INCLUDE_PITCH_BENDS && !inIsDrumMode && !note_event.bends.empty();
         float first_bend = include_bends ? float(note_event.bends[0]) / 3.0f : 0.0f;
 
         // TODO: Use different channels if there's a pitch bend
-        out[i++] =
-            MidiMessage::noteOn(1, note_event.pitch, (float) note_event.amplitude).withTimeStamp(note_event.startTime);
+        out[i++] = MidiMessage::noteOn(channel, note_event.pitch, (float) note_event.amplitude)
+                       .withTimeStamp(note_event.startTime);
 
         if (include_bends) {
             for (size_t j = 0; j < note_event.bends.size(); j++) {
-                out[i++] =
-                    MidiMessage::pitchWheel(
-                        1, MidiMessage::pitchbendToPitchwheelPos(static_cast<float>(note_event.bends[j]) / 3.0f, 2))
-                        .withTimeStamp(note_event.startTime + double(j) * 0.011);
+                out[i++] = MidiMessage::pitchWheel(
+                               channel,
+                               MidiMessage::pitchbendToPitchwheelPos(static_cast<float>(note_event.bends[j]) / 3.0f, 2))
+                               .withTimeStamp(note_event.startTime + double(j) * 0.011);
             }
         }
 
-        out[i++] = MidiMessage::noteOff(1, note_event.pitch).withTimeStamp(note_event.endTime);
+        out[i++] = MidiMessage::noteOff(channel, note_event.pitch).withTimeStamp(note_event.endTime);
 
         jassert(i <= num_midi_messages);
     }

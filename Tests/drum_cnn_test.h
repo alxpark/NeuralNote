@@ -35,8 +35,8 @@ bool drum_cnn_test()
     DrumCNN cnn;
     cnn.reset();
 
-    // Prepare a zero input frame (DRUM_NUM_MEL_BINS floats)
-    std::vector<float> inputFrame(DRUM_NUM_MEL_BINS, 0.0f);
+    // Prepare a test frame with fake Mel values to see if the model activates
+    std::vector<float> inputFrame(DRUM_NUM_MEL_BINS, 0.8f);
 
     // Prepare output buffers
     std::vector<float> outOnset(DRUM_ONSET_OUT, 0.0f);
@@ -60,6 +60,9 @@ bool drum_cnn_test()
               << " class=" << outClass.size() << " (expected " << DRUM_CLASS_OUT << ")"
               << " vel=" << outVelocity.size() << " (expected " << DRUM_CLASS_OUT << ")"
               << (size_ok ? " PASS" : " FAIL") << std::endl;
+
+    std::cout << "DEBUG PROBABILITIES: Onset=" << outOnset[0] << ", Class[0]=" << outClass[0]
+              << ", Vel[0]=" << outVelocity[0] << std::endl;
 
     // ── Test 3: All outputs in [0, 1] (Sigmoid) ───────────────────────────
     bool range_ok = true;

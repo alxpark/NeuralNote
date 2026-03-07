@@ -50,12 +50,21 @@ void DrumPitch::transcribeToMIDI(float* inAudio, int inNumSamples)
 
     // ── Step 4: Convert posteriorgrams to drum events ─────────────────────
     mNoteEvents = mDrumNotes.convert(mOnsetPG, mClassPG, mVelocityPG, mParams);
+
+    // DEBUG LOG
+    float maxOnset = 0.0f;
+    for (const auto& row: mOnsetPG)
+        maxOnset = std::max(maxOnset, row[0]);
+    std::cout << "[DrumPitch] " << mNoteEvents.size() << " notes generated. Max Onset: " << maxOnset << "\n";
 }
 
 void DrumPitch::updateMIDI()
 {
     // Re-run only the post-processing step (no feature/CNN re-computation).
     mNoteEvents = mDrumNotes.convert(mOnsetPG, mClassPG, mVelocityPG, mParams);
+
+    // DEBUG LOG
+    std::cout << "[DrumPitch::updateMIDI] " << mNoteEvents.size() << " notes generated.\n";
 }
 
 const std::vector<Notes::Event>& DrumPitch::getNoteEvents() const

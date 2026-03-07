@@ -8,6 +8,7 @@
 #include <JuceHeader.h>
 
 #include "SynthController.h"
+#include "DrumSampler.h"
 #include "SynthVoice.h"
 
 class NeuralNoteAudioProcessor;
@@ -57,6 +58,7 @@ private:
 
     std::unique_ptr<SynthController> mSynthController;
     std::unique_ptr<MPESynthesiser> mSynth;
+    std::unique_ptr<DrumSampler> mDrumSampler;
 
     AudioBuffer<float> mInternalBuffer;
 

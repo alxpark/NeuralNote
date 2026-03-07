@@ -98,6 +98,10 @@ void NeuralNoteAudioProcessor::setStateInformation(const void* data, int sizeInB
         if (full_state_tree.isValid() && full_state_tree.hasType(NnId::FullStateId)) {
             auto new_value_tree = full_state_tree.getChildWithName(NnId::NeuralNoteStateId);
             _updateValueTree(new_value_tree);
+
+            // Sync transcription manager mode to restored state
+            bool isDrum = mValueTree.getProperty(NnId::DrumModeId, false);
+            mTranscriptionManager->setTranscriptionMode(isDrum ? TranscriptionMode::Drum : TranscriptionMode::Pitched);
         } else {
             jassertfalse;
         }
