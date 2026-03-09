@@ -11,7 +11,6 @@
 #ifndef DrumPitch_h
 #define DrumPitch_h
 
-#include "DrumCNN.h"
 #include "DrumConstants.h"
 #include "DrumFeatures.h"
 #include "DrumNotes.h"
@@ -72,8 +71,10 @@ private:
     size_t mNumFrames = 0;
 
     DrumFeatures mFeaturesCalculator;
-    DrumCNN mDrumCNN;
     DrumNotes mDrumNotes;
+
+    /** Compute onset/class/velocity posteriorgrams from raw Mel frames. */
+    void _computeEnergyPG(const float* melFrames);
 };
 
 #endif // DrumPitch_h

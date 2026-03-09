@@ -32,10 +32,8 @@ void DrumSampler::renderNextBlock(AudioBuffer<float>& inBuffer,
 
 void DrumSampler::turnOffAllVoices(bool allowTailOff)
 {
-    mSynthesiser.clearVoices();
-    for (int i = 0; i < 16; i++) {
-        mSynthesiser.addVoice(new juce::SamplerVoice());
-    }
+    // allNotesOff(channel=0) stops all notes across all channels
+    mSynthesiser.allNotesOff(0, allowTailOff);
 }
 
 void DrumSampler::_loadSamples()
@@ -68,9 +66,9 @@ void DrumSampler::_loadSamples()
             juce::BigInteger midiNotes;
             midiNotes.setBit(sample.midiNote);
 
-            // Register SamplerSound to trigger exactly on this MIDI node. Attack/Release times minimal.
+            // Attack=0, Release=0.1s, maxSampleLength=10s to cover crash/ride cymbals (~9.6s).
             mSynthesiser.addSound(
-                new juce::SamplerSound(sample.name, *reader, midiNotes, sample.midiNote, 0.0f, 0.1f, 0.1f));
+                new juce::SamplerSound(sample.name, *reader, midiNotes, sample.midiNote, 0.0f, 0.1f, 10.0f));
         } else {
             jassertfalse; // Data didn't load properly as audio format
         }

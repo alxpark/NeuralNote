@@ -75,12 +75,15 @@ def dense_to_rtneural(linear: torch.nn.Linear, activation: str) -> dict:
 
 def export_onset(checkpoint: str, out_file: str):
     model = DrumOnsetCNN()
-    model.load_state_dict(torch.load(checkpoint, map_location="cpu"))
+    model.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True))
     model.eval()
+    # Dense 입력: 1 * 128 = 128  (RTNeural DenseT<float, 128, 1> 와 일치)
+    assert model.dense.in_features == 128, \
+        f"Dense 입력 크기 불일치: {model.dense.in_features} (expected 128)"
     doc = {"layers": [
         conv2d_to_rtneural(model.conv1, "relu"),
         conv2d_to_rtneural(model.conv2, "relu"),
-        dense_to_rtneural(model.dense, "sigmoid"),
+        dense_to_rtneural(model.dense, "sigmoid"),  # sigmoid는 RTNeural이 적용
     ]}
     with open(out_file, "w") as f:
         json.dump(doc, f)
@@ -90,12 +93,15 @@ def export_onset(checkpoint: str, out_file: str):
 
 def export_class_or_vel(checkpoint: str, out_file: str):
     model = DrumClassifierCNN()
-    model.load_state_dict(torch.load(checkpoint, map_location="cpu"))
+    model.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True))
     model.eval()
+    # Dense 입력: 9 * 128 = 1152  (RTNeural DenseT<float, 1152, 9> 와 일치)
+    assert model.dense.in_features == 9 * 128, \
+        f"Dense 입력 크기 불일치: {model.dense.in_features} (expected {9*128})"
     doc = {"layers": [
         conv2d_to_rtneural(model.conv1, "relu"),
         conv2d_to_rtneural(model.conv2, "relu"),
-        dense_to_rtneural(model.dense, "sigmoid"),
+        dense_to_rtneural(model.dense, "sigmoid"),  # sigmoid는 RTNeural이 적용
     ]}
     with open(out_file, "w") as f:
         json.dump(doc, f)

@@ -143,9 +143,9 @@ NeuralNoteMainView::NeuralNoteMainView(NeuralNoteAudioProcessor& processor)
     auto drum_mode_action = [this] {
         bool drum_mode_on = mProcessor.getValueTree().getProperty(NnId::DrumModeId);
         bool new_val = !drum_mode_on;
+        // setProperty triggers valueTreePropertyChanged which calls setTranscriptionMode,
+        // so no need to call it directly here (avoids double-call / double-reset).
         mProcessor.getValueTree().setProperty(NnId::DrumModeId, new_val, nullptr);
-        mProcessor.getTranscriptionManager()->setTranscriptionMode(new_val ? TranscriptionMode::Drum
-                                                                           : TranscriptionMode::Pitched);
         _updateSettingsMenuTicks();
     };
     drum_mode_item = drum_mode_item.setAction(drum_mode_action);

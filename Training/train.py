@@ -83,7 +83,14 @@ def main():
         torch.optim.lr_scheduler.StepLR(vel_opt,   step_size=10, gamma=0.5),
     ]
 
-    bce = torch.nn.BCELoss()
+    # ── 손실 함수 ──────────────────────────────────────────────────────────
+    # BCEWithLogitsLoss: sigmoid를 내부에서 처리 → 수치 안정성 향상
+    # pos_weight: 드럼 히트는 전체 프레임의 ~10-15%이므로 양성 샘플에 가중치 부여
+    # onset은 히트/비히트 2클래스, class는 9개 개별 드럼 클래스별로 더 희소함
+    onset_pos_w = torch.tensor([7.0]).to(device)      # ~1:7 negative:positive ratio
+    class_pos_w = torch.tensor([10.0] * 9).to(device) # 각 클래스는 더욱 희소
+    bce_onset = torch.nn.BCEWithLogitsLoss(pos_weight=onset_pos_w)
+    bce_class = torch.nn.BCEWithLogitsLoss(pos_weight=class_pos_w)
     mse = torch.nn.MSELoss()
 
     best_val_f1 = 0.0
@@ -99,21 +106,21 @@ def main():
             c_lbl  = c_lbl.to(device)
             v_lbl  = v_lbl.to(device)
 
-            # Onset 학습
+            # Onset 학습 (logits → BCEWithLogitsLoss 내부에서 sigmoid 적용)
             onset_opt.zero_grad()
-            loss_o = bce(onset_model(frames), o_lbl)
+            loss_o = bce_onset(onset_model(frames), o_lbl)
             loss_o.backward(); onset_opt.step()
 
             # Classifier 학습
             class_opt.zero_grad()
-            loss_c = bce(class_model(frames), c_lbl)
+            loss_c = bce_class(class_model(frames), c_lbl)
             loss_c.backward(); class_opt.step()
 
-            # Velocity 학습 (타격 프레임만)
+            # Velocity 학습 (타격 프레임만, sigmoid 후 MSE)
             vel_opt.zero_grad()
             hit_mask = o_lbl.squeeze(1) > 0.5
             if hit_mask.any():
-                loss_v = mse(vel_model(frames[hit_mask]), v_lbl[hit_mask])
+                loss_v = mse(vel_model(frames[hit_mask]).sigmoid(), v_lbl[hit_mask])
                 loss_v.backward(); vel_opt.step()
                 tr_losses["vel"] += loss_v.item()
 
@@ -136,7 +143,8 @@ def main():
             with torch.no_grad():
                 for frames, o_lbl, _, _ in val_dl:
                     frames = frames.to(device)
-                    pred   = (onset_model(frames) > 0.35).cpu()
+                    # logits → sigmoid → threshold
+                    pred   = (onset_model(frames).sigmoid() > 0.35).cpu()
                     true   = (o_lbl > 0.5).cpu()
                     tp += (pred & true).sum().item()
                     fp += (pred & ~true).sum().item()

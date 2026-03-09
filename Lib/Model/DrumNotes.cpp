@@ -4,6 +4,9 @@
 //
 
 #include "DrumNotes.h"
+#include <iostream>
+#include <numeric>
+#include <algorithm>
 
 std::vector<Notes::Event> DrumNotes::convert(const std::vector<std::vector<float>>& inOnsetPG,
                                              const std::vector<std::vector<float>>& inClassPG,
@@ -23,8 +26,42 @@ std::vector<Notes::Event> DrumNotes::convert(const std::vector<std::vector<float
     assert(inClassPG[0].size() == NUM_DRUM_CLASSES);
     assert(inVelocityPG[0].size() == NUM_DRUM_CLASSES);
 
+    // ── Debug: onset statistics ───────────────────────────────────────────
+    float minOnset = 1.0f, maxOnset = 0.0f, sumOnset = 0.0f;
+    int framesAboveThreshold = 0;
+    for (const auto& row : inOnsetPG) {
+        float v = row[0];
+        minOnset = std::min(minOnset, v);
+        maxOnset = std::max(maxOnset, v);
+        sumOnset += v;
+        if (v >= inParams.onsetThreshold) ++framesAboveThreshold;
+    }
+    std::cout << "[DrumNotes] frames=" << numFrames
+              << " onsetThresh=" << inParams.onsetThreshold
+              << " classThresh=" << inParams.classThreshold
+              << " minGap=" << inParams.minHitGapFrames << "\n";
+    std::cout << "[DrumNotes] onset min=" << minOnset
+              << " max=" << maxOnset
+              << " mean=" << (sumOnset / numFrames)
+              << " framesAboveThresh=" << framesAboveThreshold << "\n";
+
+    // ── Debug: class statistics ───────────────────────────────────────────
+    std::array<float, NUM_DRUM_CLASSES> maxClassProb {};
+    maxClassProb.fill(0.0f);
+    for (const auto& row : inClassPG)
+        for (int c = 0; c < NUM_DRUM_CLASSES; ++c)
+            maxClassProb[c] = std::max(maxClassProb[c], row[c]);
+    std::cout << "[DrumNotes] classMaxProb:";
+    for (int c = 0; c < NUM_DRUM_CLASSES; ++c)
+        std::cout << " [" << c << "]=" << maxClassProb[c];
+    std::cout << "\n";
+
     // Initialise last-hit tracker to far in the past
     mLastHitFrame.fill(-1000);
+
+    int suppressedByLocalMax = 0;
+    int suppressedByClassThresh = 0;
+    int suppressedByGap = 0;
 
     for (int frameIdx = 0; frameIdx < numFrames; ++frameIdx) {
         const float onsetProb = inOnsetPG[frameIdx][0];
@@ -36,18 +73,24 @@ std::vector<Notes::Event> DrumNotes::convert(const std::vector<std::vector<float
         // Suppress if previous frame was also above threshold (local maximum check)
         const bool prevAbove = (frameIdx > 0) && (inOnsetPG[frameIdx - 1][0] >= onsetProb);
         const bool nextAbove = (frameIdx < numFrames - 1) && (inOnsetPG[frameIdx + 1][0] > onsetProb);
-        if (prevAbove || nextAbove)
+        if (prevAbove || nextAbove) {
+            ++suppressedByLocalMax;
             continue;
+        }
 
         // ── Step 2: Which drum class(es) are active? ─────────────────────
         for (int classIdx = 0; classIdx < NUM_DRUM_CLASSES; ++classIdx) {
             const float classProb = inClassPG[frameIdx][classIdx];
-            if (classProb < inParams.classThreshold)
+            if (classProb < inParams.classThreshold) {
+                ++suppressedByClassThresh;
                 continue;
+            }
 
             // Enforce minimum gap between hits on same drum class
-            if (frameIdx - mLastHitFrame[classIdx] < inParams.minHitGapFrames)
+            if (frameIdx - mLastHitFrame[classIdx] < inParams.minHitGapFrames) {
+                ++suppressedByGap;
                 continue;
+            }
 
             mLastHitFrame[classIdx] = frameIdx;
 
@@ -72,6 +115,11 @@ std::vector<Notes::Event> DrumNotes::convert(const std::vector<std::vector<float
             });
         }
     }
+
+    std::cout << "[DrumNotes] result=" << events.size() << " notes"
+              << " | suppressed: localMax=" << suppressedByLocalMax
+              << " classThresh=" << suppressedByClassThresh
+              << " gap=" << suppressedByGap << "\n";
 
     Notes::sortEvents(events);
     return events;

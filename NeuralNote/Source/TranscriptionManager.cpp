@@ -3,6 +3,7 @@
 //
 
 #include "TranscriptionManager.h"
+#include <iostream>
 #include "PluginProcessor.h"
 #include "NeuralNoteMainView.h"
 
@@ -102,6 +103,17 @@ void TranscriptionManager::setTranscriptionMode(TranscriptionMode inMode)
     if (mTranscriptionMode == inMode)
         return;
 
+    // Prevent the timer from queuing a new job while we wait
+    mShouldRunNewTranscription = false;
+    mShouldUpdateTranscription = false;
+    mShouldUpdatePostProcessing = false;
+
+    // Wait for any in-flight pool job to finish before resetting model memory.
+    // Without this, the pool thread may still be inside BasicPitchCNN::frameInference
+    // while the message thread frees the same vectors via BasicPitch::reset(),
+    // causing a SIGSEGV (race condition observed in crash log).
+    mThreadPool.removeAllJobs(true, 5000);
+
     // Clear both models before switching so stale state is never used
     mBasicPitch.reset();
     mDrumPitch.reset();
@@ -117,12 +129,13 @@ void TranscriptionManager::_runModel()
 {
     if (mTranscriptionMode == TranscriptionMode::Drum) {
         // ── Drum pipeline ──────────────────────────────────────────────────
-        mDrumPitch.setParameters(1.0f
-                                     - mProcessor->getParameterValue(
-                                         ParameterHelpers::NoteSensitivityId), // invert to match threshold UI semantics
-                                 1.0f
-                                     - mProcessor->getParameterValue(
-                                         ParameterHelpers::SplitSensitivityId)); // invert to match class threshold
+        float onsetThresh = 1.0f - mProcessor->getParameterValue(ParameterHelpers::NoteSensitivityId);
+        float classThresh = 1.0f - mProcessor->getParameterValue(ParameterHelpers::SplitSensitivityId);
+        int numSamples = mProcessor->getSourceAudioManager()->getNumSamplesDownAcquired();
+        std::cout << "[TranscriptionManager] Drum mode: onsetThresh=" << onsetThresh
+                  << " classThresh=" << classThresh
+                  << " numSamples=" << numSamples << "\n";
+        mDrumPitch.setParameters(onsetThresh, classThresh);
 
         mDrumPitch.transcribeToMIDI(
             mProcessor->getSourceAudioManager()->getDownsampledSourceAudioForTranscription().getWritePointer(0),
@@ -261,11 +274,16 @@ TimeQuantizeOptions& TranscriptionManager::getTimeQuantizeOptions()
 
 void TranscriptionManager::clear()
 {
-    mBasicPitch.reset();
-    mDrumPitch.reset();
     mShouldRunNewTranscription = false;
     mShouldUpdateTranscription = false;
     mShouldUpdatePostProcessing = false;
+
+    // Same race condition guard as setTranscriptionMode: wait for the pool
+    // thread to finish before freeing model memory.
+    mThreadPool.removeAllJobs(true, 5000);
+
+    mBasicPitch.reset();
+    mDrumPitch.reset();
     mPostProcessedNotes.clear();
     mTimeQuantizeOptions.clear();
 }

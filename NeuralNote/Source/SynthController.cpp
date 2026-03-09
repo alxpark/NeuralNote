@@ -84,9 +84,10 @@ const MidiBuffer& SynthController::generateNextMidiBuffer(int inNumSamples)
     double end_time = mCurrentTime + inNumSamples / mSampleRate;
 
     while (mCurrentEventIndex < mEvents.size() && mEvents[mCurrentEventIndex].getTimeStamp() < end_time) {
-        int index = std::clamp(static_cast<int>(std::round(mEvents[mCurrentEventIndex].getTimeStamp() - mCurrentTime)),
-                               0,
-                               inNumSamples - 1);
+        int index = std::clamp(
+            static_cast<int>(std::round((mEvents[mCurrentEventIndex].getTimeStamp() - mCurrentTime) * mSampleRate)),
+            0,
+            inNumSamples - 1);
 
         mMidiBuffer.addEvent(mEvents[mCurrentEventIndex], index);
         mCurrentEventIndex += 1;
